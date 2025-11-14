@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Books - Online Bookstore</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>📚 BookStore</h1>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="index.html" class="nav-link">Home</a></li>
+                <li><a href="books.html" class="nav-link active">Books</a></li>
+                <li id="authNav">
+                    <a href="login.html" class="nav-link">Login</a>
+                </li>
+                <li id="userNav" style="display: none;">
+                    <a href="cart.html" class="nav-link">🛒 Cart <span id="cartCount" class="badge">0</span></a>
+                </li>
+                <li id="userNav" style="display: none;">
+                    <a href="dashboard.html" class="nav-link">Dashboard</a>
+                </li>
+                <li id="logoutNav" style="display: none;">
+                    <button class="nav-link btn-logout" onclick="logout()">Logout</button>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="books-page">
+            <aside class="sidebar">
+                <h3>Search & Filter</h3>
+                
+                <div class="filter-group">
+                    <label for="searchInput">Search Books:</label>
+                    <input type="text" id="searchInput" placeholder="Title, author, or keyword...">
+                </div>
+
+                <div class="filter-group">
+                    <label for="categoryFilter">Category:</label>
+                    <select id="categoryFilter">
+                        <option value="">All Categories</option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="authorFilter">Author:</label>
+                    <input type="text" id="authorFilter" placeholder="Author name...">
+                </div>
+
+                <div class="filter-group">
+                    <label for="minPrice">Min Price:</label>
+                    <input type="number" id="minPrice" placeholder="$0" min="0">
+                </div>
+
+                <div class="filter-group">
+                    <label for="maxPrice">Max Price:</label>
+                    <input type="number" id="maxPrice" placeholder="$1000" min="0">
+                </div>
+
+                <button onclick="applyFilters()" class="btn btn-primary btn-block">Apply Filters</button>
+                <button onclick="resetFilters()" class="btn btn-secondary btn-block">Reset</button>
+            </aside>
+
+            <main class="books-main">
+                <div class="books-header">
+                    <h2>Browse Books</h2>
+                    <div class="sort-controls">
+                        <label for="sortBy">Sort by:</label>
+                        <select id="sortBy">
+                            <option value="newest">Newest</option>
+                            <option value="price-low">Price: Low to High</option>
+                            <option value="price-high">Price: High to Low</option>
+                            <option value="title">Title: A to Z</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="booksContainer" class="books-grid">
+                    <!-- Books will be loaded here -->
+                </div>
+
+                <div id="pagination" class="pagination">
+                    <!-- Pagination will be added here -->
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 Online Bookstore. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        let currentPage = 1;
+        let currentFilters = {};
+
+        async function loadCategories() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/books/categories`);
+                const data = await response.json();
+
+                if (data.success) {
+                    const categorySelect = document.getElementById('categoryFilter');
+                    data.categories.forEach(category => {
+                        const option = document.createElement('option');
+                        option.value = category;
+                        option.textContent = category;
+                        categorySelect.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading categories:', error);
+            }
+        }
+
+        async function loadBooks(page = 1) {
+            try {
+                let url = `${API_BASE_URL}/books?page=${page}&limit=12`;
+
+                if (Object.keys(currentFilters).length > 0) {
+                    url = `${API_BASE_URL}/books/search?page=${page}&limit=12`;
+                    Object.keys(currentFilters).forEach(key => {
+                        if (currentFilters[key]) {
+                            url += `&${key}=${encodeURIComponent(currentFilters[key])}`;
+                        }
+                    });
+                }
+
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.success) {
+                    displayBooks(data.books);
+                    if (data.pagination) {
+                        displayPagination(data.pagination);
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading books:', error);
+            }
+        }
+
+        function displayBooks(books) {
+            const container = document.getElementById('booksContainer');
+            
+            if (books.length === 0) {
+                container.innerHTML = '<p class="no-results">No books found matching your criteria.</p>';
+                return;
+            }
+
+            container.innerHTML = books.map(book => `
+                <div class="book-card">
+                    <div class="book-cover">📖</div>
+                    <h3>${book.title}</h3>
+                    <p class="author">by ${book.author}</p>
+                    <p class="category">${book.category}</p>
+                    <p class="price">$${parseFloat(book.price).toFixed(2)}</p>
+                    <div class="stock-info">
+                        ${book.stock_quantity > 0 ? `<span class="in-stock">In Stock (${book.stock_quantity})</span>` : '<span class="out-of-stock">Out of Stock</span>'}
+                    </div>
+                    <a href="product.html?id=${book.id}" class="btn btn-primary btn-block">View Details</a>
+                </div>
+            `).join('');
+        }
+
+        function displayPagination(pagination) {
+            const container = document.getElementById('pagination');
+            let html = '';
+
+            if (pagination.page > 1) {
+                html += `<button onclick="loadBooks(${pagination.page - 1})" class="btn">← Previous</button>`;
+            }
+
+            for (let i = 1; i <= pagination.totalPages; i++) {
+                if (i === pagination.page) {
+                    html += `<button class="btn active">${i}</button>`;
+                } else {
+                    html += `<button onclick="loadBooks(${i})" class="btn">${i}</button>`;
+                }
+            }
+
+            if (pagination.page < pagination.totalPages) {
+                html += `<button onclick="loadBooks(${pagination.page + 1})" class="btn">Next →</button>`;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function applyFilters() {
+            currentFilters = {
+                query: document.getElementById('searchInput').value,
+                author: document.getElementById('authorFilter').value,
+                category: document.getElementById('categoryFilter').value,
+                minPrice: document.getElementById('minPrice').value,
+                maxPrice: document.getElementById('maxPrice').value
+            };
+
+            currentPage = 1;
+            loadBooks(1);
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('authorFilter').value = '';
+            document.getElementById('categoryFilter').value = '';
+            document.getElementById('minPrice').value = '';
+            document.getElementById('maxPrice').value = '';
+            currentFilters = {};
+            currentPage = 1;
+            loadBooks(1);
+        }
+
+        // Initialize page
+        window.addEventListener('load', () => {
+            checkAuthStatus();
+            loadCategories();
+            loadBooks();
+
+            document.getElementById('searchInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') applyFilters();
+            });
+
+            document.getElementById('sortBy').addEventListener('change', (e) => {
+                // Sorting would be implemented here
+            });
+        });
+    </script>
+</body>
+</html>

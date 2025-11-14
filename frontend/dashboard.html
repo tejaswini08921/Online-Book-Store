@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Online Bookstore</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>📚 BookStore</h1>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="index.html" class="nav-link">Home</a></li>
+                <li><a href="books.html" class="nav-link">Books</a></li>
+                <li id="logoutNav">
+                    <button class="nav-link btn-logout" onclick="logout()">Logout</button>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="dashboard-container">
+            <aside class="dashboard-sidebar">
+                <div class="user-profile">
+                    <h3>👤 My Account</h3>
+                    <p id="userDisplayName"></p>
+                </div>
+
+                <nav class="dashboard-menu">
+                    <button class="menu-item active" onclick="switchTab('orders')">
+                        📦 My Orders
+                    </button>
+                    <button class="menu-item" onclick="switchTab('profile')">
+                        👤 Profile Settings
+                    </button>
+                </nav>
+            </aside>
+
+            <main class="dashboard-main">
+                <!-- Orders Tab -->
+                <section id="ordersTab" class="dashboard-tab active">
+                    <h2>My Orders</h2>
+                    
+                    <div id="ordersContainer">
+                        <!-- Orders will be loaded here -->
+                    </div>
+
+                    <div id="noOrders" class="empty-state" style="display: none;">
+                        <p>You haven't placed any orders yet</p>
+                        <a href="books.html" class="btn btn-primary">Start Shopping</a>
+                    </div>
+                </section>
+
+                <!-- Profile Tab -->
+                <section id="profileTab" class="dashboard-tab">
+                    <h2>Profile Settings</h2>
+                    
+                    <form id="profileForm" onsubmit="handleProfileUpdate(event)">
+                        <div class="form-section">
+                            <h3>Personal Information</h3>
+                            
+                            <div class="form-group">
+                                <label for="username">Username:</label>
+                                <input type="text" id="username" disabled>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="email">Email:</label>
+                                <input type="email" id="email" disabled>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="fullName">Full Name:</label>
+                                <input type="text" id="fullName" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="phone">Phone:</label>
+                                <input type="tel" id="phone">
+                            </div>
+                        </div>
+
+                        <div class="form-section">
+                            <h3>Address Information</h3>
+                            
+                            <div class="form-group">
+                                <label for="address">Street Address:</label>
+                                <input type="text" id="address">
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="city">City:</label>
+                                    <input type="text" id="city">
+                                </div>
+                                <div class="form-group">
+                                    <label for="postalCode">Postal Code:</label>
+                                    <input type="text" id="postalCode">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="country">Country:</label>
+                                <input type="text" id="country">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                    </form>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 Online Bookstore. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <div id="notification" class="notification"></div>
+
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        async function loadUserOrders() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/orders`, {
+                    headers: { 'Authorization': `Bearer ${getToken()}` }
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayOrders(data.orders);
+                }
+            } catch (error) {
+                console.error('Error loading orders:', error);
+                showNotification('Error loading orders', 'error');
+            }
+        }
+
+        function displayOrders(orders) {
+            const container = document.getElementById('ordersContainer');
+            const noOrders = document.getElementById('noOrders');
+
+            if (orders.length === 0) {
+                container.style.display = 'none';
+                noOrders.style.display = 'block';
+                return;
+            }
+
+            container.innerHTML = orders.map(order => `
+                <div class="order-card">
+                    <div class="order-header">
+                        <div>
+                            <h3>${order.order_number}</h3>
+                            <p class="order-date">${new Date(order.created_at).toLocaleDateString()}</p>
+                        </div>
+                        <div class="order-status">
+                            <span class="badge status-${order.order_status}">${order.order_status.toUpperCase()}</span>
+                        </div>
+                    </div>
+                    <div class="order-details">
+                        <div class="detail-item">
+                            <span>Total Amount:</span>
+                            <span class="amount">$${parseFloat(order.total_amount).toFixed(2)}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span>Payment:</span>
+                            <span class="badge payment-${order.payment_status}">${order.payment_status.toUpperCase()}</span>
+                        </div>
+                    </div>
+                    <a href="order-confirmation.html?orderId=${order.id}" class="btn btn-secondary btn-small">View Details</a>
+                </div>
+            `).join('');
+        }
+
+        async function loadUserProfile() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/profile`, {
+                    headers: { 'Authorization': `Bearer ${getToken()}` }
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    const user = data.user;
+                    document.getElementById('username').value = user.username;
+                    document.getElementById('email').value = user.email;
+                    document.getElementById('fullName').value = user.full_name || '';
+                    document.getElementById('phone').value = user.phone || '';
+                    document.getElementById('address').value = user.address || '';
+                    document.getElementById('city').value = user.city || '';
+                    document.getElementById('postalCode').value = user.postal_code || '';
+                    document.getElementById('country').value = user.country || '';
+                    document.getElementById('userDisplayName').textContent = user.full_name || user.username;
+                }
+            } catch (error) {
+                console.error('Error loading profile:', error);
+            }
+        }
+
+        async function handleProfileUpdate(event) {
+            event.preventDefault();
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/profile`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${getToken()}`
+                    },
+                    body: JSON.stringify({
+                        fullName: document.getElementById('fullName').value,
+                        phone: document.getElementById('phone').value,
+                        address: document.getElementById('address').value,
+                        city: document.getElementById('city').value,
+                        postalCode: document.getElementById('postalCode').value,
+                        country: document.getElementById('country').value
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showNotification('Profile updated successfully', 'success');
+                    loadUserProfile();
+                } else {
+                    showNotification(data.message || 'Failed to update profile', 'error');
+                }
+            } catch (error) {
+                console.error('Error updating profile:', error);
+                showNotification('Error updating profile', 'error');
+            }
+        }
+
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.dashboard-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            // Remove active class from all menu items
+            document.querySelectorAll('.menu-item').forEach(item => {
+                item.classList.remove('active');
+            });
+
+            // Show selected tab
+            document.getElementById(tabName + 'Tab').classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function showNotification(message, type = 'info') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type} show`;
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        // Initialize page
+        window.addEventListener('load', () => {
+            checkAuthStatus();
+            loadUserProfile();
+            loadUserOrders();
+        });
+    </script>
+</body>
+</html>

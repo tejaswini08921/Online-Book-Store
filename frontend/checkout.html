@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checkout - Online Bookstore</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>📚 BookStore</h1>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="index.html" class="nav-link">Home</a></li>
+                <li><a href="books.html" class="nav-link">Books</a></li>
+                <li id="logoutNav">
+                    <button class="nav-link btn-logout" onclick="logout()">Logout</button>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h2>Checkout</h2>
+
+        <div class="checkout-container">
+            <div class="checkout-form-wrapper">
+                <form id="checkoutForm" onsubmit="handleCheckout(event)">
+                    <!-- Shipping Information -->
+                    <section class="checkout-section">
+                        <h3>Shipping Address</h3>
+                        
+                        <div class="form-group">
+                            <label for="fullName">Full Name:</label>
+                            <input type="text" id="fullName" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="address">Street Address:</label>
+                            <input type="text" id="address" required>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="city">City:</label>
+                                <input type="text" id="city" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="postalCode">Postal Code:</label>
+                                <input type="text" id="postalCode" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="country">Country:</label>
+                            <input type="text" id="country" value="United States" required>
+                        </div>
+                    </section>
+
+                    <!-- Payment Information -->
+                    <section class="checkout-section">
+                        <h3>Payment Method</h3>
+                        
+                        <div class="payment-methods">
+                            <label class="payment-option">
+                                <input type="radio" name="paymentMethod" value="card" checked>
+                                <span>Credit/Debit Card</span>
+                            </label>
+                            <label class="payment-option">
+                                <input type="radio" name="paymentMethod" value="test">
+                                <span>Test Payment (Demo)</span>
+                            </label>
+                        </div>
+
+                        <div id="cardPaymentSection">
+                            <div class="form-group">
+                                <label for="cardholderName">Cardholder Name:</label>
+                                <input type="text" id="cardholderName" placeholder="John Doe">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="cardNumber">Card Number:</label>
+                                <input type="text" id="cardNumber" placeholder="4532 1234 5678 9010" maxlength="19">
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="expiryMonth">Expiry Month:</label>
+                                    <input type="number" id="expiryMonth" min="1" max="12" placeholder="MM">
+                                </div>
+                                <div class="form-group">
+                                    <label for="expiryYear">Expiry Year:</label>
+                                    <input type="number" id="expiryYear" min="2024" placeholder="YYYY">
+                                </div>
+                                <div class="form-group">
+                                    <label for="cvv">CVV:</label>
+                                    <input type="text" id="cvv" placeholder="123" maxlength="4">
+                                </div>
+                            </div>
+
+                            <div class="demo-card-info">
+                                <p><strong>Test Card Numbers:</strong></p>
+                                <ul>
+                                    <li>Success: 4532123456789010</li>
+                                    <li>Any valid 16-digit number works</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div id="testPaymentSection" style="display: none;">
+                            <div class="form-group">
+                                <label class="checkbox">
+                                    <input type="checkbox" id="testPaymentSuccess" checked>
+                                    <span>Simulate successful payment</span>
+                                </label>
+                            </div>
+                        </div>
+                    </section>
+
+                    <button type="submit" class="btn btn-primary btn-large btn-block">Place Order</button>
+                </form>
+            </div>
+
+            <!-- Order Summary -->
+            <aside class="checkout-summary">
+                <h3>Order Summary</h3>
+                <div id="orderItems"></div>
+                
+                <div class="summary-section">
+                    <div class="summary-row">
+                        <span>Subtotal:</span>
+                        <span id="summarySubtotal">$0.00</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Tax (10%):</span>
+                        <span id="summaryTax">$0.00</span>
+                    </div>
+                    <div class="summary-row total">
+                        <span>Total:</span>
+                        <span id="summaryTotal">$0.00</span>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 Online Bookstore. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <div id="notification" class="notification"></div>
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="spinner"></div>
+        <p>Processing your order...</p>
+    </div>
+
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        let cartData = null;
+        let orderId = null;
+
+        async function loadCheckoutData() {
+            if (!isAuthenticated()) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/cart`, {
+                    headers: { 'Authorization': `Bearer ${getToken()}` }
+                });
+
+                const data = await response.json();
+
+                if (data.success && data.items.length > 0) {
+                    cartData = data;
+                    displayOrderSummary(data);
+                    loadUserProfile();
+                } else {
+                    showNotification('Cart is empty', 'error');
+                    setTimeout(() => window.location.href = 'cart.html', 2000);
+                }
+            } catch (error) {
+                console.error('Error loading cart:', error);
+                showNotification('Error loading checkout data', 'error');
+            }
+        }
+
+        function displayOrderSummary(data) {
+            const itemsDiv = document.getElementById('orderItems');
+            itemsDiv.innerHTML = data.items.map(item => `
+                <div class="summary-item">
+                    <div class="item-details">
+                        <p class="item-title">${item.title}</p>
+                        <p class="item-author">${item.author}</p>
+                    </div>
+                    <div class="item-quantity">x${item.quantity}</div>
+                    <div class="item-price">$${(item.price * item.quantity).toFixed(2)}</div>
+                </div>
+            `).join('');
+
+            const tax = data.totalPrice * 0.1;
+            const total = data.totalPrice + tax;
+
+            document.getElementById('summarySubtotal').textContent = `$${parseFloat(data.totalPrice).toFixed(2)}`;
+            document.getElementById('summaryTax').textContent = `$${parseFloat(tax).toFixed(2)}`;
+            document.getElementById('summaryTotal').textContent = `$${parseFloat(total).toFixed(2)}`;
+        }
+
+        async function loadUserProfile() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/profile`, {
+                    headers: { 'Authorization': `Bearer ${getToken()}` }
+                });
+
+                const data = await response.json();
+
+                if (data.success && data.user) {
+                    const user = data.user;
+                    document.getElementById('fullName').value = user.full_name || '';
+                    document.getElementById('address').value = user.address || '';
+                    document.getElementById('city').value = user.city || '';
+                    document.getElementById('postalCode').value = user.postal_code || '';
+                    document.getElementById('country').value = user.country || 'United States';
+                }
+            } catch (error) {
+                console.error('Error loading profile:', error);
+            }
+        }
+
+        async function handleCheckout(event) {
+            event.preventDefault();
+
+            // Get form values
+            const fullName = document.getElementById('fullName').value;
+            const address = document.getElementById('address').value;
+            const city = document.getElementById('city').value;
+            const postalCode = document.getElementById('postalCode').value;
+            const country = document.getElementById('country').value;
+            const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked').value;
+
+            // Validation
+            if (!fullName || !address || !city || !postalCode || !country) {
+                showNotification('Please fill in all shipping fields', 'error');
+                return;
+            }
+
+            try {
+                // Create order
+                showLoading(true);
+                const orderResponse = await fetch(`${API_BASE_URL}/orders`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${getToken()}`
+                    },
+                    body: JSON.stringify({
+                        shippingAddress: address,
+                        shippingCity: city,
+                        shippingPostalCode: postalCode,
+                        shippingCountry: country,
+                        paymentMethod
+                    })
+                });
+
+                const orderData = await orderResponse.json();
+
+                if (!orderData.success) {
+                    showLoading(false);
+                    showNotification(orderData.message || 'Failed to create order', 'error');
+                    return;
+                }
+
+                orderId = orderData.order.id;
+
+                // Process payment
+                if (paymentMethod === 'test') {
+                    await processTestPayment();
+                } else {
+                    await processCardPayment();
+                }
+            } catch (error) {
+                showLoading(false);
+                console.error('Checkout error:', error);
+                showNotification('Checkout error', 'error');
+            }
+        }
+
+        async function processCardPayment() {
+            const cardNumber = document.getElementById('cardNumber').value.replace(/\s/g, '');
+            const expiryMonth = document.getElementById('expiryMonth').value;
+            const expiryYear = document.getElementById('expiryYear').value;
+            const cvv = document.getElementById('cvv').value;
+            const cardholderName = document.getElementById('cardholderName').value;
+
+            if (!cardNumber || !expiryMonth || !expiryYear || !cvv || !cardholderName) {
+                showLoading(false);
+                showNotification('Please fill in all payment fields', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/payment/process`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${getToken()}`
+                    },
+                    body: JSON.stringify({
+                        orderId,
+                        cardNumber,
+                        expiryMonth,
+                        expiryYear,
+                        cvv,
+                        cardholderName
+                    })
+                });
+
+                const data = await response.json();
+                showLoading(false);
+
+                if (data.success) {
+                    showNotification('Payment successful! Order placed.', 'success');
+                    setTimeout(() => {
+                        window.location.href = `order-confirmation.html?orderId=${orderId}`;
+                    }, 2000);
+                } else {
+                    showNotification(data.message || 'Payment failed', 'error');
+                }
+            } catch (error) {
+                showLoading(false);
+                console.error('Payment error:', error);
+                showNotification('Payment error', 'error');
+            }
+        }
+
+        async function processTestPayment() {
+            const success = document.getElementById('testPaymentSuccess').checked;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/payment/simulate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${getToken()}`
+                    },
+                    body: JSON.stringify({
+                        orderId,
+                        success
+                    })
+                });
+
+                const data = await response.json();
+                showLoading(false);
+
+                if (data.success) {
+                    showNotification('Test payment successful! Order placed.', 'success');
+                    setTimeout(() => {
+                        window.location.href = `order-confirmation.html?orderId=${orderId}`;
+                    }, 2000);
+                } else {
+                    showNotification('Test payment failed (simulated)', 'error');
+                }
+            } catch (error) {
+                showLoading(false);
+                console.error('Test payment error:', error);
+                showNotification('Test payment error', 'error');
+            }
+        }
+
+        function showLoading(show) {
+            document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
+        }
+
+        function showNotification(message, type = 'info') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type} show`;
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        // Payment method change handler
+        document.addEventListener('change', (e) => {
+            if (e.target.name === 'paymentMethod') {
+                const cardSection = document.getElementById('cardPaymentSection');
+                const testSection = document.getElementById('testPaymentSection');
+                if (e.target.value === 'test') {
+                    cardSection.style.display = 'none';
+                    testSection.style.display = 'block';
+                } else {
+                    cardSection.style.display = 'block';
+                    testSection.style.display = 'none';
+                }
+            }
+        });
+
+        // Initialize page
+        window.addEventListener('load', () => {
+            checkAuthStatus();
+            loadCheckoutData();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Confirmation - Online Bookstore</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>📚 BookStore</h1>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="index.html" class="nav-link">Home</a></li>
+                <li><a href="books.html" class="nav-link">Books</a></li>
+                <li id="logoutNav">
+                    <button class="nav-link btn-logout" onclick="logout()">Logout</button>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="confirmation-container">
+            <div class="confirmation-message">
+                <h2>✓ Order Confirmed!</h2>
+                <p>Thank you for your purchase</p>
+            </div>
+
+            <div class="order-details">
+                <div class="detail-section">
+                    <h3>Order Information</h3>
+                    <div class="detail-row">
+                        <span class="label">Order Number:</span>
+                        <span id="orderNumber" class="value"></span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="label">Order Date:</span>
+                        <span id="orderDate" class="value"></span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="label">Order Status:</span>
+                        <span id="orderStatus" class="value badge"></span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="label">Payment Status:</span>
+                        <span id="paymentStatus" class="value badge"></span>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h3>Items Ordered</h3>
+                    <table class="order-items-table">
+                        <thead>
+                            <tr>
+                                <th>Book</th>
+                                <th>Author</th>
+                                <th>Quantity</th>
+                                <th>Price</th>
+                                <th>Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orderItemsBody">
+                            <!-- Items will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="detail-section">
+                    <h3>Order Summary</h3>
+                    <div class="summary-row">
+                        <span>Total Amount:</span>
+                        <span id="totalAmount" class="value"></span>
+                    </div>
+                </div>
+
+                <div class="actions">
+                    <a href="dashboard.html" class="btn btn-primary">View My Orders</a>
+                    <a href="books.html" class="btn btn-secondary">Continue Shopping</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 Online Bookstore. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        async function loadOrderDetails() {
+            if (!isAuthenticated()) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const params = new URLSearchParams(window.location.search);
+            const orderId = params.get('orderId');
+
+            if (!orderId) {
+                window.location.href = 'dashboard.html';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/orders/${orderId}`, {
+                    headers: { 'Authorization': `Bearer ${getToken()}` }
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayOrderDetails(data.order);
+                } else {
+                    window.location.href = 'dashboard.html';
+                }
+            } catch (error) {
+                console.error('Error loading order:', error);
+                window.location.href = 'dashboard.html';
+            }
+        }
+
+        function displayOrderDetails(order) {
+            document.getElementById('orderNumber').textContent = order.order_number;
+            document.getElementById('orderDate').textContent = new Date(order.created_at).toLocaleDateString();
+            document.getElementById('orderStatus').textContent = order.order_status.toUpperCase();
+            document.getElementById('paymentStatus').textContent = order.payment_status.toUpperCase();
+            document.getElementById('totalAmount').textContent = `$${parseFloat(order.total_amount).toFixed(2)}`;
+
+            const tbody = document.getElementById('orderItemsBody');
+            tbody.innerHTML = order.items.map(item => `
+                <tr>
+                    <td>${item.title}</td>
+                    <td>${item.author}</td>
+                    <td>${item.quantity}</td>
+                    <td>$${parseFloat(item.unit_price).toFixed(2)}</td>
+                    <td>$${parseFloat(item.subtotal).toFixed(2)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Initialize page
+        window.addEventListener('load', () => {
+            checkAuthStatus();
+            loadOrderDetails();
+        });
+    </script>
+</body>
+</html>

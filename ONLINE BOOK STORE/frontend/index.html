@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Bookstore</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>📚 BookStore</h1>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="index.html" class="nav-link">Home</a></li>
+                <li><a href="books.html" class="nav-link">Books</a></li>
+                <li id="authNav">
+                    <a href="login.html" class="nav-link">Login</a>
+                </li>
+                <li id="userNav" style="display: none;">
+                    <a href="cart.html" class="nav-link">🛒 Cart <span id="cartCount" class="badge">0</span></a>
+                </li>
+                <li id="userNav" style="display: none;">
+                    <a href="dashboard.html" class="nav-link">Dashboard</a>
+                </li>
+                <li id="logoutNav" style="display: none;">
+                    <button class="nav-link btn-logout" onclick="logout()">Logout</button>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <div class="hero-content">
+            <h2>Welcome to Online Bookstore</h2>
+            <p>Discover thousands of books. Browse, search, and buy your favorites.</p>
+            <a href="books.html" class="btn btn-primary">Start Shopping</a>
+        </div>
+    </section>
+
+    <section class="featured-books container">
+        <h2>Featured Books</h2>
+        <div id="featuredBooksContainer" class="books-grid">
+            <!-- Books will be loaded here by JavaScript -->
+        </div>
+    </section>
+
+    <section class="features">
+        <div class="container">
+            <h2>Why Choose Us?</h2>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <h3>🔐 Secure Checkout</h3>
+                    <p>Safe payment processing with mock payment gateway</p>
+                </div>
+                <div class="feature-card">
+                    <h3>📖 Wide Selection</h3>
+                    <p>Browse thousands of books across multiple categories</p>
+                </div>
+                <div class="feature-card">
+                    <h3>🔍 Easy Search</h3>
+                    <p>Find books by title, author, or price range</p>
+                </div>
+                <div class="feature-card">
+                    <h3>⚡ Fast Checkout</h3>
+                    <p>Quick and easy shopping cart and checkout process</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2024 Online Bookstore. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="api.js"></script>
+    <script src="auth.js"></script>
+    <script>
+        // Load featured books on page load
+        async function loadFeaturedBooks() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/books?limit=6`);
+                const data = await response.json();
+
+                if (data.success) {
+                    const container = document.getElementById('featuredBooksContainer');
+                    container.innerHTML = data.books.map(book => `
+                        <div class="book-card">
+                            <div class="book-cover">📖</div>
+                            <h3>${book.title}</h3>
+                            <p class="author">by ${book.author}</p>
+                            <p class="description">${book.description ? book.description.substring(0, 100) + '...' : ''}</p>
+                            <p class="price">$${parseFloat(book.price).toFixed(2)}</p>
+                            <div class="stock-info">
+                                ${book.stock_quantity > 0 ? `<span class="in-stock">In Stock (${book.stock_quantity})</span>` : '<span class="out-of-stock">Out of Stock</span>'}
+                            </div>
+                            <a href="product.html?id=${book.id}" class="btn btn-primary">View Details</a>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('Error loading featured books:', error);
+            }
+        }
+
+        // Initialize page
+        window.addEventListener('load', () => {
+            checkAuthStatus();
+            loadFeaturedBooks();
+        });
+    </script>
+</body>
+</html>
